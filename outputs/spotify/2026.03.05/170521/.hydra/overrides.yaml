@@ -1,0 +1,10 @@
+- mode=rec_eval
+- loader.batch_size=32
+- loader.eval_batch_size=1
+- data=spotify
+- model=small
+- parameterization=subs
+- backbone=dit
+- model.length=77
+- eval.checkpoint_path=../models/DDBC/spotify30.ckpt
+- +wandb.offline=true

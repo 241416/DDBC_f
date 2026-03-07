@@ -348,7 +348,7 @@ class MDLMTokenizer(AbstractTokenizer):
             if test_gt: 
                 input_ids.extend(i_token) 
             else:                
-                input_ids.extend([self.boi_token] + i_token) #[:-2] #[self.boi_token] + 
+                input_ids.extend([self.boi_token] + i_token) 
         input_ids.append(self.eos_token)
         
         return input_ids
@@ -379,17 +379,17 @@ class MDLMTokenizer(AbstractTokenizer):
                 'labels': [label_part]
             }
         else:
-            # pass
-            # train & valid
-            input_ids = self._tokenize_once(item_seq)
+            pass
+            # # train & valid
+            # input_ids = self._tokenize_once(item_seq)
               
-            attention_mask = [1] * len(input_ids)
-            for i, token in enumerate(input_ids):
-                if token in [self.bos_token, self.eos_token,self.boi_token]: #
-                    attention_mask[i] = 0
-            return {
-                'input_ids': [input_ids],
-                'attention_mask': [attention_mask]}
+            # attention_mask = [1] * len(input_ids)
+            # for i, token in enumerate(input_ids):
+            #     if token in [self.bos_token, self.eos_token,self.boi_token]: #
+            #         attention_mask[i] = 0
+            # return {
+            #     'input_ids': [input_ids],
+            #     'attention_mask': [attention_mask]}
         
     def raw_tokenize_function(self, example:dict, split: str) -> dict:
         item_seq = example['item_seq'][0]    

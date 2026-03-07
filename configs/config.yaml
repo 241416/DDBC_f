@@ -43,6 +43,9 @@ training:
   importance_sampling: False
   sampling_eps: 1e-3
   change_of_variables: False
+  track_high_noise_loss: False
+  high_noise_threshold: 0.8
+  skip_high_noise_training: False
 
 eval:
   checkpoint_path: ''  # Used to evaluate a checkpoint after training.
@@ -116,7 +119,7 @@ cir: 1
 swap_ratio: 0.4
 
 num_proc: 1
-eval_batch_size: 32
+eval_batch_size: 128
 train_batch_size: 64
 
 rq_faiss: True

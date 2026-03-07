@@ -38,14 +38,14 @@ pip install -r requirements.txt
 ### datasets
 
 the dataset we used is from xhLiu/BundleConstruction(https://huggingface.co/datasets/xhLiu/BundleConstruction)
-we provide the clhe embedding and our angumented version dataset , and share that in google drive(https://drive.google.com/file/d/1wT1MbnQWRgaM-Tq9ZyV_PsLLa2WOFgkD/view?usp=sharing).
+we provide the clhe embedding and our angumented version dataset , and share that in google drive(https://drive.google.com/file/d/1NfPzL1X_h0t7JWHOpFwgbNa4g5nb0Rx_/view?usp=sharing).
 
 ## Train DDBC
 
 we use pre-train CLHE (https://github.com/Xiaohao-Liu/CLHE) to confuse item's cf, description, item multi-model representation and get clhe embedding. 
 
 1. Use RQ-VAE to quantilize item
-to generate files "clhe_sid.npy", "clhe_token.json", "clhe_weight.npy"
+to generate files "clhe_sid.npy", "clhe_token.json", "clhe_weight.npy"(you could find these files in google drive url)
 
 2. Train DDBC and save the ckpt(outputs/spotify/1112/):
 
@@ -53,7 +53,8 @@ to generate files "clhe_sid.npy", "clhe_token.json", "clhe_weight.npy"
 sh train.sh
 ```
 
-   
+## checkpoint
+we share our trained ckpt in huggingface(https://huggingface.co/liaialley/DDBC)
     
 ## Inference DDBC
 we use recommendation metric(recall, precision, oas etc) to evaluate our model's capacity.
@@ -79,12 +80,11 @@ If you want to use our codes in your research, please cite:
 
 ```biblatex
 @inproceedings{
-anonymous2025discrete,
+tu2026discrete,
 title={Discrete Diffusion for Bundle Construction},
-author={Anonymous},
-booktitle={Submitted to The Fourteenth International Conference on Learning Representations},
-year={2025},
-url={https://openreview.net/forum?id=dKyhgfe50H},
-note={under review}
+author={Teng Tu and Ai Li and Yunshan Ma and Shuo Xu and Xiaohao Liu and Haokai Ma and Liang Pang and Tat-Seng Chua},
+booktitle={The Fourteenth International Conference on Learning Representations},
+year={2026},
+url={https://openreview.net/forum?id=dKyhgfe50H}
 }
 ```

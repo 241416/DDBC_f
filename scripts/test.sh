@@ -1,7 +1,7 @@
 export CUDA_VISIBLE_DEVICES=5 #,2,3,4,5,6,7
 export PYTHONPATH=/workspace:$PYTHONPATH
 
-python /model/tteng/GPC/DDBC/main.py \
+python ./main.py \
   mode=rec_eval \
   loader.batch_size=32 \
   loader.eval_batch_size=1 \
@@ -10,6 +10,6 @@ python /model/tteng/GPC/DDBC/main.py \
   parameterization=subs \
   backbone=dit \
   model.length=77 \
-  eval.checkpoint_path="/workspace/outputs/spotify/2025.11.16/142925/checkpoints/best.ckpt" \
+  eval.checkpoint_path="/workspace/spotify30.ckpt" \
   +wandb.offline=true
 

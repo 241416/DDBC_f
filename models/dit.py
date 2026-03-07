@@ -295,11 +295,8 @@ class EmbeddingLayer(nn.Module):
     super().__init__()
     self.embedding = nn.Parameter(torch.empty((vocab_dim, dim)))
     torch.nn.init.kaiming_uniform_(self.embedding, a=math.sqrt(5))
-    # # if self.config['cir'] == 'none': #no rqvae
-    # weight_path = f'/model/tteng/GPC/datasets_v1/BundleConstruction/snapshots/cd4ca80e829c1a520f5ccdb228177b99f6caef1f/{config["dataset"]}/{config["feature_type"]}.pt'
-    # weight = torch.load(weight_path)
-    # # else:  
-    weight_path = f'/workspace/datasets/{config["dataset"]}/{config["feature_type"]}_weight.npy'   
+    weight_path = f'/workspace/{config["dataset"]}/{config["feature_type"]}_weight.npy'   
+    # workspace
     weight = torch.from_numpy(
       np.load(weight_path, allow_pickle=True).astype(np.float32))
     self.embedding.data[1:weight.shape[0]+1] = weight

@@ -1,0 +1,156 @@
+mode: rec_eval
+diffusion: absorbing_state
+backbone: dit
+parameterization: subs
+time_conditioning: false
+T: 0
+subs_masking: false
+seed: 1
+loader:
+  global_batch_size: 512
+  eval_global_batch_size: ${.global_batch_size}
+  batch_size: 32
+  eval_batch_size: 1
+  num_workers: ${eval:"len(__import__('os').sched_getaffinity(0))"}
+  pin_memory: true
+sampling:
+  predictor: ddpm_cache
+  steps: 256
+  noise_removal: true
+  num_sample_batches: 2
+  num_sample_log: 2
+  semi_ar: false
+  stride_length: 1
+  num_strides: 1
+training:
+  ema: 0.9999
+  antithetic_sampling: true
+  importance_sampling: false
+  sampling_eps: 0.001
+  change_of_variables: false
+  track_high_noise_loss: false
+  high_noise_threshold: 0.8
+  skip_high_noise_training: false
+eval:
+  checkpoint_path: /model/tteng/LA/models/DDBC/spotify30.ckpt
+  disable_ema: false
+  compute_generative_perplexity: false
+  perplexity_batch_size: 8
+  compute_perplexity_on_sanity: false
+  gen_ppl_eval_model_name_or_path: gpt2-large
+  generate_samples: true
+optim:
+  weight_decay: 0
+  lr: 0.0003
+  beta1: 0.9
+  beta2: 0.999
+  eps: 1.0e-08
+trainer:
+  _target_: lightning.Trainer
+  accelerator: cuda
+  num_nodes: 1
+  devices: ${device_count:}
+  accumulate_grad_batches: ${div_up:${loader.global_batch_size}, ${eval:${trainer.devices}
+    * ${loader.batch_size} * ${trainer.num_nodes}}}
+  gradient_clip_val: 1.0
+  precision: bf16
+  num_sanity_val_steps: 2
+  max_steps: 20000
+  log_every_n_steps: 10
+  limit_train_batches: 1.0
+  limit_val_batches: 1.0
+  val_check_interval: 32
+wandb:
+  project: text-diffusion
+  notes: Mulan for text
+  group: null
+  job_type: null
+  name: null
+  id: ${.name}_${seed}
+  tags:
+  - ${noise.type}
+  - ${data.train}
+  - ${data.valid}
+  offline: true
+checkpointing:
+  save_dir: ${cwd:}
+  resume_from_ckpt: true
+  resume_ckpt_path: ${.save_dir}/checkpoints/last.ckpt
+evaluator:
+  dataset: spotify
+  feature_type: clhe
+  sent_emb_pca: -1
+  cir: 1
+  topk:
+  - 1
+  metrics:
+  - recall
+  - precision
+  - hit
+  - hitf
+  - jaccard
+  - oas
+dataset: spotify
+feature_type: clhe
+sent_emb_pca: -1
+seq_len: 30
+cir: 1
+swap_ratio: 0.4
+num_proc: 1
+eval_batch_size: 32
+train_batch_size: 64
+rq_faiss: true
+faiss_omp_num_threads: 32
+rq_n_codebooks: 3
+rq_codebook_size: 256
+callbacks:
+  checkpoint_every_n_steps:
+    _target_: lightning.pytorch.callbacks.ModelCheckpoint
+    save_top_k: -1
+    save_last: true
+    dirpath: ${checkpointing.save_dir}/checkpoints
+    verbose: true
+    auto_insert_metric_name: false
+    every_n_train_steps: 10
+  checkpoint_monitor:
+    _target_: lightning.pytorch.callbacks.ModelCheckpoint
+    monitor: val/nll
+    mode: min
+    save_top_k: 1
+    save_last: false
+    dirpath: ${checkpointing.save_dir}/checkpoints
+    filename: best
+    auto_insert_metric_name: false
+    verbose: true
+  learning_rate_monitor:
+    _target_: lightning.pytorch.callbacks.LearningRateMonitor
+    logging_interval: step
+data:
+  train: spotify
+  valid: spotify
+  test: test.txt
+  tokenizer_name_or_path: MDLMTokenizer
+  cache_dir: /model/tteng/GPC/Generative_PC/datasets/datasets--xhLiu--BundleConstruction/snapshots/cd4ca80e829c1a520f5ccdb228177b99f6caef1f/spotify
+  wrap: true
+  streaming: false
+model:
+  name: small
+  type: ddit
+  hidden_size: 64
+  cond_dim: 128
+  length: 77
+  n_blocks: 6
+  n_heads: 8
+  scale_by_sigma: true
+  dropout: 0.1
+  tie_word_embeddings: false
+strategy:
+  _target_: lightning.pytorch.strategies.DDPStrategy
+  find_unused_parameters: false
+noise:
+  type: loglinear
+  sigma_min: 0.0001
+  sigma_max: 20
+lr_scheduler:
+  _target_: transformers.get_constant_schedule_with_warmup
+  num_warmup_steps: 500

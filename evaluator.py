@@ -1,3 +1,4 @@
+from typing import Any
 import torch
 import numpy as np
 from scipy.optimize import linear_sum_assignment
@@ -229,7 +230,7 @@ class Evaluator:
         for i in range(len(labels)):
             label_items = set()
             for j in range(labels.shape[1]):
-                label_items.add(self.token2id[tuple(labels[i][j].tolist())]) 
+                label_items.add(self.token2id[tuple[Any, ...](labels[i][j].tolist())]) 
             remaining_items = token_values_set - label_items
                         
             for m in range(preds.shape[1]):
@@ -253,7 +254,9 @@ class Evaluator:
                     
                     top_indices = np.argsort(-similarities)[:1]
                     top_candidates = [candidate_items[idx] for idx in top_indices]
-                    pred_items[i, m, k:(k+1)] = [x+1 for x in top_candidates]
+                    # pred_items[i, m, k:(k+1)] = [x+1 for x in top_candidates]
+                    pred_items[i, m, k:(k+1)] = [self.id2token[str(x)] for x in top_candidates]
+ 
                     for idx in sorted(top_indices, reverse=True):
                         candidate_items.pop(idx)
         return pred_items

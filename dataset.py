@@ -10,7 +10,7 @@ class AbstractDataset:
     def __init__(self, config: dict):
         self.config = config
         self.logger = getLogger()
-        self.dir = "/workspace/datasets/" + config['dataset']
+        self.dir = "/workspace/" + config['dataset']
         with open(self.dir + '/'+ 'count.json', 'r') as f:
             self.count = json.load(f)
         self.split_data = self.split() 

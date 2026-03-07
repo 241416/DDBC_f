@@ -89,6 +89,12 @@ class Diffusion(L.LightningModule):
     self.antithetic_sampling = self.config.training.antithetic_sampling
     self.importance_sampling = self.config.training.importance_sampling
     self.change_of_variables = self.config.training.change_of_variables
+    self.track_high_noise_loss = self.config.training.get(
+      'track_high_noise_loss', False)
+    self.high_noise_threshold = self.config.training.get(
+      'high_noise_threshold', 0.8)
+    self.skip_high_noise_training = self.config.training.get(
+      'skip_high_noise_training', False)
     if (not hasattr(self.tokenizer, 'mask_token')
         or self.tokenizer.mask_token is None):
       self.bos_index = self.tokenizer.bos_token
@@ -371,6 +377,55 @@ class Diffusion(L.LightningModule):
     L_vb = L_vb_masked * (xt == self.mask_index)
 
     return self.T * L_vb
+
+  def _maybe_report_high_noise(self, losses, attention_mask, noise_levels):
+    if (not self.track_high_noise_loss
+        or not self.training
+        or noise_levels is None):
+      return
+    high_noise_mask = noise_levels > self.high_noise_threshold
+    if not bool(high_noise_mask.any()):
+      return
+    token_mask = None
+    if attention_mask is not None:
+      token_mask = attention_mask.to(losses.dtype)
+    noise_mask = high_noise_mask[:, None].to(losses.dtype)
+    combined_mask = noise_mask if token_mask is None else noise_mask * token_mask
+    token_count = combined_mask.sum()
+    if token_count.item() <= 0:
+      return
+    selected_losses = losses * combined_mask
+    loss_norm = torch.linalg.vector_norm(selected_losses)
+    total_loss = selected_losses.sum()
+    print(
+      '[HighNoiseLoss] '
+      f'step={int(self.global_step)} '
+      f'norm={loss_norm.item():.6f} '
+      f'sum={total_loss.item():.6f} '
+      f'tokens={int(token_count.item())}')
+
+  def _reject_high_noise_timesteps(self, t):
+    if (not self.skip_high_noise_training
+        or self.high_noise_threshold is None):
+      return t
+    threshold = float(self.high_noise_threshold)
+    if threshold >= 1.0:
+      return t
+    if threshold <= self.sampling_eps:
+      raise ValueError(
+        'high_noise_threshold must be greater than sampling_eps '
+        'when skip_high_noise_training is enabled.')
+    high_mask = t > threshold
+    attempt = 0
+    while bool(high_mask.any()) and attempt < 16:
+      num = int(high_mask.sum().item())
+      t_new = self._sample_t(num, t.device)
+      t[high_mask] = t_new
+      high_mask = t > threshold
+      attempt += 1
+    if bool(high_mask.any()):
+      t[high_mask] = threshold - 1e-6
+    return t
 
   def _compute_loss(self, batch, prefix):
     # label = batch.get('label', None)1
@@ -678,7 +733,7 @@ class Diffusion(L.LightningModule):
 
     return result
 
-  def _apply_illegal_mask(self, logits, tokenizer):
+  def _apply_illegal_mask(self, logits, tokenizer, stride_length):
     """
     logits: (batch, seq_len, vocab_size)
     Apply masking to filter out invalid tokens based on `pos % 5`.
@@ -706,7 +761,7 @@ class Diffusion(L.LightningModule):
       return masked_logits
 
     legal_mask = torch.ones_like(masked_logits, dtype=torch.bool)
-    start_index = seq_len - 7
+    start_index = seq_len - stride_length
 
     if self.config['cir'] == 'none':
       legal_indices = torch.arange(1, vocab_size - 2, device=logits.device)
@@ -757,7 +812,7 @@ class Diffusion(L.LightningModule):
     masked_logits[~legal_mask] = -1e9
     return masked_logits
 
-  def _ddpm_caching_update(self, x, t, dt, p_x0=None): #, cent_emb=None
+  def _ddpm_caching_update(self, x, t, dt, stride_length, p_x0=None): #, cent_emb=None
     assert self.config.noise.type == 'loglinear'
     sigma_t, _ = self.noise(t)
     if t.ndim > 1:
@@ -774,8 +829,8 @@ class Diffusion(L.LightningModule):
     q_xs = p_x0 * (move_chance_t - move_chance_s)
     q_xs[:, :, self.mask_index] = move_chance_s[:, :, 0]
     
-    # # only inference used
-    # q_xs = self._apply_illegal_mask(q_xs, self.tokenizer)
+    # only inference used
+    q_xs = self._apply_illegal_mask(q_xs, self.tokenizer,stride_length)
     
     _x = _sample_categorical(q_xs)
     
@@ -828,7 +883,7 @@ class Diffusion(L.LightningModule):
     return x
 
   @torch.no_grad()
-  def _sample(self, num_steps=None, eps=1e-5):
+  def _sample(self, stride_length, num_steps=None, eps=1e-5):
     """Generate samples from the model."""
     batch_size_per_gpu = self.config.loader.eval_batch_size
     if self.parameterization == 'ar':
@@ -851,7 +906,7 @@ class Diffusion(L.LightningModule):
         x = self._ddpm_update(x, t, dt)
       elif self.sampler == 'ddpm_cache':
         p_x0_cache, x_next = self._ddpm_caching_update(
-          x, t, dt, p_x0=p_x0_cache)
+          x, t, dt, stride_length, p_x0=p_x0_cache)
         if (not torch.allclose(x_next, x)
             or self.time_conditioning):
           # Disable caching
@@ -1022,6 +1077,8 @@ class Diffusion(L.LightningModule):
   def _forward_pass_diffusion(self, x0, attention_mask):
     
     t = self._sample_t(x0.shape[0], x0.device)
+    if self.training:
+      t = self._reject_high_noise_timesteps(t)
     if self.T > 0:
       t = (t * self.T).to(torch.int)
       t = t / self.T
@@ -1057,7 +1114,12 @@ class Diffusion(L.LightningModule):
       #   reconstruction_loss = self._reconstruction_loss(x0)
       # elif self.parameterization == 'subs':
       reconstruction_loss = 0
-      return reconstruction_loss + diffusion_loss
+      loss = reconstruction_loss + diffusion_loss
+      self._maybe_report_high_noise(
+        losses=loss,
+        attention_mask=attention_mask,
+        noise_levels=t.detach())
+      return loss
     
     # SUBS parameterization, continuous time.
     log_p_theta = torch.gather(
@@ -1066,11 +1128,17 @@ class Diffusion(L.LightningModule):
       index=x0[:, :, None]).squeeze(-1)
     
     if self.change_of_variables or self.importance_sampling:
-      return log_p_theta * torch.log1p(
+      loss = log_p_theta * torch.log1p(
         - torch.exp(- self.noise.sigma_min))
-    
-    return - log_p_theta * (
-      dsigma / torch.expm1(sigma))[:, None]
+    else:
+      loss = - log_p_theta * (
+        dsigma / torch.expm1(sigma))[:, None]
+
+    self._maybe_report_high_noise(
+      losses=loss,
+      attention_mask=attention_mask,
+      noise_levels=t.detach())
+    return loss
 
   def _loss(self, x0, attention_mask):
     (input_tokens, output_tokens,
@@ -1159,7 +1227,7 @@ class Diffusion(L.LightningModule):
       
       for i in range(num_steps + 1):
         p_x0_cache, x_next = self._ddpm_caching_update(
-          x=x, t=(1 - i * dt) * ones, dt=dt, p_x0=p_x0_cache) # cent_emb=cent_emb
+          x=x, t=(1 - i * dt) * ones, dt=dt, stride_length=stride_length, p_x0=p_x0_cache) # cent_emb=cent_emb
     
         if (not torch.allclose(x_next, x)
             or self.time_conditioning):
@@ -1203,9 +1271,6 @@ class Diffusion(L.LightningModule):
     (sampling_steps, samples,
      sequence_lengths) = self.sample_subs_guidance(
        input_ids = input_ids,
-      #  labels = labels,
-      #  cent_emb = cent_emb,
-      # n_samples=self.config.loader.eval_batch_size,
        stride_length=stride_length,
        num_strides=num_strides, 
        dt=dt)

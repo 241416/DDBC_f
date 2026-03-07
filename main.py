@@ -140,7 +140,7 @@ def _rec_eval(config, logger, tokenizer, tokenized_dataset):
       input_ids = batch['input_ids']
       labels = batch.get('labels')
 
-      stride_length = 77 #labels.shape[1]
+      stride_length = input_ids.shape[1] #Only work for input length = output length
       num_strides = 1
       max_k = max(config['evaluator']['topk'])
       text_samples = torch.zeros((input_ids.shape[0], max_k, stride_length*num_strides), dtype=torch.long) 
