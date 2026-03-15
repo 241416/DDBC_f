@@ -1,0 +1,27 @@
+# Overwritting configs
+train_batch_size: 64
+eval_batch_size: 128
+lr: 3e-3
+
+# Config for SASRec
+max_item_seq_len: 30
+n_embd: 64
+n_layer: 2
+n_head: 2
+n_inner: 256
+activation_function: gelu_new
+resid_pdrop: 0.0
+embd_pdrop: 0.0
+attn_pdrop: 0.5
+layer_norm_epsilon: 1e-12
+initializer_range: 0.02
+
+swap_ratio: 0.4
+seq_len: 30
+sent_emb_pca: -1
+
+feature_type: clhe
+cir: 1
+topk: [1]
+metrics: [recall,precision,hit,hitf,jaccard,oas,f1]
+

@@ -1,0 +1,21 @@
+num_proc: 1
+cache_dir: ./datasets
+log_dir: logs/
+tensorboard_log_dir: tensorboard/
+ckpt_dir: ckpt/
+run_id: genrec_default
+rand_seed: 2024
+reproducibility: True
+
+lr: 0.0003
+weight_decay: 0.0
+warmup_steps: 10000
+steps: ~
+epochs: 100
+max_grad_norm: 1.0
+eval_interval: 1
+
+val_metric: recall@10
+
+cir: 1
+

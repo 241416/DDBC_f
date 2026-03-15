@@ -1,0 +1,49 @@
+# Overwritting configs
+metadata: sentence
+lr: 0.003
+weight_decay: 0.05
+
+# Config for sentence embedding model
+sent_emb_model: sentence-transformers/sentence-t5-base
+sent_emb_batch_size: 512
+sent_emb_dim: 768
+sent_emb_pca: 128
+
+# Config for RQ
+rq_faiss: True
+faiss_omp_num_threads: 32
+rq_n_codebooks: 3
+rq_codebook_size: 256
+
+# Config for RQ-VAE
+rqvae_hidden_sizes: [2048,1024,512,256,128]
+rqvae_dropout: 0.0
+rqvae_lr: 0.001
+ravae_batch_size: 2048
+rqvae_epoch: 10000
+rqvae_beta: 0.25
+rqvae_verbose: 500
+rqvae_low_usage_threshold: -1
+
+# Config for TIGER
+n_user_tokens: 1
+
+# Config for T5
+num_layers: 4
+num_decoder_layers: 4
+d_model: 128
+d_ff: 1024
+num_heads: 6
+d_kv: 64
+dropout_rate: 0.1
+activation_function: "relu"
+feed_forward_proj: "relu"
+
+swap_ratio: 0.4
+feature_type: clhe
+sent_emb_pca: -1
+cir: 1
+topk: [1]
+metrics: [recall,precision,hit,hitf,jaccard,oas,f1]
+eval_batch_size: 32
+
